@@ -44,8 +44,10 @@ def main():
         i = bisect.bisect_left(grid, t)
         near = [g for g in grid[max(0, i - 1):i + 1]]
         best = min(near, key=lambda g: abs(g - t))
-        if abs(best - t) <= a.max_shift and best != t:
-            line["start"] = round(best, 3)
+        candidate = round(best, 3)
+        end = line.get("end")
+        if abs(best - t) <= a.max_shift and candidate != t and (end is None or candidate < float(end)):
+            line["start"] = candidate
             moved += 1
     cfg["lyrics"].sort(key=lambda l: l["start"])
     out = a.output or a.lyrics

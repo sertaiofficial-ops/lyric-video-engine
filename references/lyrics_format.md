@@ -55,7 +55,7 @@ set on a single line, which wins over everything else.
 | `band_top` / `band_height` | 380 / 180 | Soft dark backdrop band behind the text |
 | `band` | true | `false` turns the band off |
 | `backdrop_opacity` | per style | Band strength, 0–1 |
-| `safe_width` | 0.9 | Max text width, as a fraction of the width (or pixels if > 1) |
+| `safe_width` | 0.9 | Horizontal area for the visible text, including scale and shake, as a fraction of the frame width (or pixels if > 1) |
 | `min_font_scale` | 0.72 | A long line shrinks down to this scale; below it, the line wraps onto two rows (then shrinks again if needed) |
 | `wrap` | true | `false` = only shrink, never wrap |
 | `line_spacing` | 1.1 | Row spacing for wrapped lines, as a multiple of the font size |
