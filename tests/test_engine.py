@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -44,12 +45,21 @@ def test_srt_cues_parse_times():
     assert cues[0]["end"] == 2.5 and cues[1]["text"] == "NEVER LET GO"
 
 
-def test_mark_emphasis_and_gap_blanks():
+def test_mark_emphasis_and_preserve_end_times():
     out = subs.mark(subs.srt_cues(SRT))
     texts = [(o["start"], o["text"], o["emphasis"]) for o in out]
     assert (3.0, "NEVER LET GO", True) in texts      # all caps -> emphasis
     assert (1.0, "hello night", True) in texts       # repeated -> emphasis
-    assert (4.0, " ", False) in texts                # gap > 0.4 s -> blank line
+    assert [entry["end"] for entry in out] == [2.5, 4.0, 7.0]
+
+
+def test_short_srt_gap_clears_at_the_explicit_end():
+    srt = SRT.replace("00:00:03,000", "00:00:02,700")
+    entries = subs.mark(subs.srt_cues(srt))
+    lines = [SimpleNamespace(start=entry["start"], item=entry, blank=False) for entry in entries]
+    assert rlv.active_line(lines, 2.49, 8)[0] is lines[0]
+    assert rlv.active_line(lines, 2.60, 8)[0] is None
+    assert rlv.active_line(lines, 2.70, 8)[0] is lines[1]
 
 
 def test_lrc_cues():
@@ -85,6 +95,16 @@ def test_snap_to_beats(tmp_path):
     assert starts == [1.0, 2.5]   # 0.05 s snapped, 0.5 s beyond max-shift left alone
 
 
+def test_snap_does_not_move_a_short_cue_past_its_end(tmp_path):
+    lyrics = tmp_path / "lyrics.json"
+    lyrics.write_text(json.dumps({"lyrics": [{"start": 0.95, "end": 1.0, "text": "short"}]}))
+    beats = tmp_path / "beats.json"
+    beats.write_text(json.dumps({"onset_times": [1.05]}))
+    result = run(SCRIPTS / "snap_to_beats.py", lyrics, beats)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(lyrics.read_text())["lyrics"][0]["start"] == 0.95
+
+
 # ---------- render helpers ----------
 
 def test_parse_color_and_easing():
@@ -97,6 +117,26 @@ def test_bundled_fonts_resolve():
     for name in ("bebas-neue", "montserrat", "anton"):
         path = rlv.resolve_font(name, [str(ROOT)])
         assert path and Path(path).exists(), name
+
+
+def test_long_emphasis_stays_visible_during_punch_and_shake():
+    width = 320
+    cfg = dict(
+        rlv.DEFAULTS, _default_font=rlv.resolve_font("montserrat", [str(ROOT)]),
+        text_center_y=160, band=False, breathe=False, shadow=False,
+    )
+    item = {
+        "start": 0, "end": 2, "text": "THE SIGNAL LIGHTS THE EMPTY ROOM",
+        "font_size": 120, "animation_in": "none", "emphasis": True,
+        "punch": 0.45, "shake": 4, "glow_strength": 0,
+    }
+    line = rlv.Line(0, item, cfg, rlv.STYLES["dark"], [], width, width)
+    background = np.zeros((width, width, 3), dtype=np.uint8)
+    for timestamp in (0, 0.1, 0.2, 0.5):
+        frame = rlv.render_frame(background, [line], timestamp, 2, cfg)
+        _, columns = np.where(frame.max(axis=2) > 16)
+        assert columns.size > 0
+        assert columns.min() >= 16 and columns.max() < width - 16
 
 
 def test_example_lyrics_files_are_valid():

@@ -1,6 +1,6 @@
 # 🎤 Lyric Video Engine: Dark Kinetic Lyric Videos, Beat-Synced
 
-> Give it a background clip, a song and timed lyrics. Get back an MP4 where every line lands on the vocal, hooks punch in with shake and coloured glow, words light up as they are sung, and colours flow from line to line over your footage.
+> Give it a background clip, a song and timed lyrics. Get an MP4 with animated text, hook emphasis and optional word highlights over your footage.
 
 [![Studio: SERTAI LAB](https://img.shields.io/badge/Studio-SERTAI%20LAB-black)](https://sertaiofficial.com)
 [![Website: sertaiofficial.com](https://img.shields.io/badge/Website-sertaiofficial.com-blue)](https://sertaiofficial.com)
@@ -20,10 +20,9 @@
 
 ## Easiest way to use it (no API, no code)
 
-Open [`SKILL.md`](SKILL.md), copy the text and paste it into any AI chat assistant you already use.
-Paste your lyrics and tell it where the hooks are.
-It returns a timed `lyrics.json` with emphasis and shake marked, ready for the renderer, or as a cue sheet you can follow in any video editor.
-The script steps below are optional, for people who want the render automated.
+Copy [SKILL.md](SKILL.md) and the [lyrics format reference](references/lyrics_format.md) into your chat. Provide the lyrics, mark the hooks, and include a timed SRT/LRC or line start times. If you only have raw lyrics, time the cues against the song in a player or subtitle editor.
+
+Use the resulting cue sheet in a video editor or save the JSON as `lyrics.json` and run the script below. The script needs Python, FFmpeg, and the source media to produce an MP4.
 
 ## Quick start (automated render)
 
@@ -43,8 +42,8 @@ python3 scripts/detect_beats.py song.mp3 beats.json
 # 2. Write lyrics.json (see references/lyrics_format.md)
 #    or import an .srt/.lrc you already have, with a format preset:
 python3 scripts/import_subtitles.py song.srt lyrics.json --style dark --preset presets/vertical_9x16.json
-#    optional: tighten line starts to real hits (moves lines only within 0.12 s);
-#    verses to vocal onsets, hooks to the beat
+#    optional: adjust starts within 0.12 s using detected audio transients or beats.
+#    Keep verified vocal timings as-is unless you want to shift them.
 python3 scripts/snap_to_beats.py lyrics.json beats.json --hook-grid beats
 
 # 3. Render (stack a layout preset and a look preset; later presets win)
@@ -61,7 +60,7 @@ The audio can also be the background video itself (`background.mp4 background.mp
 ## How it works
 
 1. **Beats.** [`detect_beats.py`](scripts/detect_beats.py) returns BPM, beat times and onset times, so you can snap each line to a real hit instead of a guessed grid.
-2. **Timing.** In `lyrics.json` every line has `start`, `text`, `emphasis` and `shake`. A line stays on screen until the next one starts.
+2. **Timing.** In `lyrics.json`, `start` places the line on the timeline. An optional `end` clears it before the next line. SRT import preserves both times.
 3. **Render.** [`render_lyric_video.py`](scripts/render_lyric_video.py) streams the background frames through memory (no temporary image files), darkens a soft band behind the text, and animates each line:
    - **Fonts:** one font and size for verses, another for hooks, or any font per line. Lines wider than the safe width shrink, then wrap onto two rows.
    - **Colour:** solid colours or gradients, a gradient that drifts across the line, a colour transition over the line (`color_to`), and a smooth blend from the previous line's colours (`color_blend`).

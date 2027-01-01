@@ -10,8 +10,7 @@ Hook rules (applied automatically, edit the result by hand afterwards):
     is marked "emphasis": true with "shake": 4.
   - A line ending in "!" gets "shake": 5.
   - Everything else: "emphasis": false, "shake": 0 (1 if it is short, <= 3 words).
-  - If a cue has an end time and the next cue starts more than 0.4 s later,
-    a " " line is inserted so the screen clears during the gap.
+  - SRT end times are preserved so the screen clears during timed gaps.
   - Enhanced LRC word tags (<mm:ss.xx>word) become "words" timings, which the
     renderer uses for the karaoke-style word sweep.
 
@@ -76,7 +75,7 @@ def norm(s):
 def mark(cues):
     counts = Counter(norm(c["text"]) for c in cues if c["text"])
     out = []
-    for i, c in enumerate(cues):
+    for c in cues:
         t = c["text"]
         letters = [ch for ch in t if ch.isalpha()]
         caps = bool(letters) and all(ch.isupper() for ch in letters)
@@ -87,12 +86,11 @@ def mark(cues):
             shake = 5
         entry = {"start": round(c["start"], 3), "text": t or " ",
                  "emphasis": emphasis, "shake": shake}
+        if c.get("end") is not None:
+            entry["end"] = round(c["end"], 3)
         if c.get("words"):
             entry["words"] = c["words"]
         out.append(entry)
-        nxt = cues[i + 1]["start"] if i + 1 < len(cues) else None
-        if c.get("end") and (nxt is None or nxt - c["end"] > 0.4):
-            out.append({"start": round(c["end"], 3), "text": " ", "emphasis": False, "shake": 0})
     return out
 
 

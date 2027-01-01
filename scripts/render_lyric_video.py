@@ -522,6 +522,13 @@ def draw_line(frame, ln, ct, end, prev, cfg):
     rgb_img = Image.fromarray(np.clip(prem, 0, 255).astype(np.uint8), "RGB")
     a_img = mask_img
 
+    # Keep the visible letters inside the safe area throughout scale and shake.
+    margin = max(0, int((W - ln.max_w) / 2))
+    ink = a_img.getbbox()
+    if ink:
+        fit = max(1, W - 2 * margin - 2) / (ink[2] - ink[0])
+        scale = min(scale, fit)
+
     if abs(scale - 1.0) > 1e-3:
         nw, nh = max(1, int(bw * scale)), max(1, int(bh_ * scale))
         rgb_img = rgb_img.resize((nw, nh), Image.BICUBIC)
@@ -531,6 +538,9 @@ def draw_line(frame, ln, ct, end, prev, cfg):
     sw_, sh_ = a_img.size
     px = int(round(W / 2 - ln.anchor[0] * scale + dx))
     py = int(round(ln.cy - ln.anchor[1] * scale + dy))
+    ink = a_img.getbbox()
+    if ink:
+        px = max(margin - ink[0], min(px, W - margin - ink[2]))
 
     # clip to frame
     fx0, fy0 = max(0, px), max(0, py)
